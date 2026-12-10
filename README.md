@@ -1,10 +1,10 @@
 # 🔭 Stellar Population & Cluster Analyzer
 
-[![Python](https://shields.io)](https://python.org)
-[![Streamlit](https://shields.io)](https://streamlit.io)
-[![Astropy](https://shields.io)](https://astropy.org)
-[![scikit-learn](https://shields.io)](https://scikit-learn.org)
-[![Plotly](https://shields.io)](https://plotly.com)
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
+![Astropy](https://img.shields.io/badge/Astropy-E97627?style=for-the-badge&logo=astropy&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
+![Plotly](https://img.shields.io/badge/Plotly-3F4F75?style=for-the-badge&logo=plotly&logoColor=white)
 
 
 An interactive **3D astrometric observatory** and **Hertzsprung-Russell (H-R) diagnostic dashboard** powered by live queries to **ESA Gaia Data Release 3 (DR3)** and **CDS SIMBAD**.
