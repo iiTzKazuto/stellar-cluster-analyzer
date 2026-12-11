@@ -101,73 +101,119 @@ def build_hr_diagram(
     is_compare_all = bool(compare_all_tracks or compare_all_masses)
     active_msto = msto_info if msto_info is not None else turnoff_point
 
+    n_stars = len(df)
+    core_size = float(np.clip(26.0 / np.sqrt(max(n_stars, 100)) * 6.0, 2.8, 5.5))
+    halo_size = core_size * 3.4
+    core_opacity = 0.85 if n_stars <= 8000 else 0.72
+    halo_opacity = 0.14 if n_stars <= 8000 else 0.065
+
+    fig = go.Figure()
+
     if color_mode == "Realistic Star Temperature":
-        fig = px.scatter(
-            df,
-            x="bp_rp",
-            y="abs_mag_g",
-            color="bp_rp",
-            color_continuous_scale=STAR_COLORSCALE,
-            range_color=[-0.3, 3.2],
-            custom_data=["source_id"],
-            hover_data={
-                "source_id": True,
-                "stage": True,
-                "distance_pc": ":.1f",
-                "luminosity_solar": ":.2e",
-                "teff_gspphot": ":.0f",
-                "bp_rp": ":.3f",
-                "abs_mag_g": ":.2f",
-            },
-            labels={
-                "bp_rp": "Color Index (BP - RP)  [Hot Blue ← → Cool Red]",
-                "abs_mag_g": "Absolute Magnitude M_G  [Brighter ↑]",
-            },
-            render_mode="webgl",
-            opacity=0.82,
+        fig.add_trace(
+            go.Scattergl(
+                x=df["bp_rp"],
+                y=df["abs_mag_g"],
+                mode="markers",
+                marker=dict(
+                    size=halo_size,
+                    color=df["bp_rp"],
+                    colorscale=STAR_COLORSCALE,
+                    cmin=-0.3,
+                    cmax=3.2,
+                    opacity=halo_opacity,
+                    line=dict(width=0),
+                ),
+                hoverinfo="skip",
+                showlegend=False,
+            )
         )
-        fig.update_coloraxes(
-            colorbar=dict(
-                title=dict(text="BP - RP", font=dict(size=12, color="#CBD5E1")),
-                tickfont=dict(size=11, color="#94A3B8"),
-                len=0.75,
+        fig.add_trace(
+            go.Scattergl(
+                x=df["bp_rp"],
+                y=df["abs_mag_g"],
+                mode="markers",
+                customdata=df[["source_id", "stage", "distance_pc", "luminosity_solar", "teff_gspphot"]].to_numpy(),
+                marker=dict(
+                    size=core_size,
+                    color=df["bp_rp"],
+                    colorscale=STAR_COLORSCALE,
+                    cmin=-0.3,
+                    cmax=3.2,
+                    opacity=core_opacity,
+                    line=dict(width=0.4, color="rgba(255, 255, 255, 0.35)"),
+                    colorbar=dict(
+                        title=dict(text="BP - RP", font=dict(size=12, color="#CBD5E1")),
+                        tickfont=dict(size=11, color="#94A3B8"),
+                        len=0.75,
+                    ),
+                ),
+                hovertemplate=(
+                    "<b>Gaia %{customdata[0]}</b><br>"
+                    "Stage: %{customdata[1]}<br>"
+                    "BP - RP: %{x:.3f} | M_G: %{y:.2f}<br>"
+                    "Dist: %{customdata[2]:.1f} pc | Lum: %{customdata[3]:.2e} L☉<br>"
+                    "Teff: %{customdata[4]:.0f} K<extra></extra>"
+                ),
+                name="Stars",
+                showlegend=False,
             )
         )
     else:
-        fig = px.scatter(
-            df,
-            x="bp_rp",
-            y="abs_mag_g",
-            color="stage",
-            color_discrete_map=STAGE_COLORS,
-            custom_data=["source_id"],
-            hover_data={
-                "source_id": True,
-                "distance_pc": ":.1f",
-                "luminosity_solar": ":.2e",
-                "teff_gspphot": ":.0f",
-                "bp_rp": ":.3f",
-                "abs_mag_g": ":.2f",
-                "stage": False,
-            },
-            labels={
-                "bp_rp": "Color Index (BP - RP)  [Hot Blue ← → Cool Red]",
-                "abs_mag_g": "Absolute Magnitude M_G  [Brighter ↑]",
-                "stage": "Evolutionary Stage",
-            },
-            render_mode="webgl",
-            opacity=0.80,
-        )
+        for stage, color in STAGE_COLORS.items():
+            sub = df[df["stage"] == stage]
+            if sub.empty:
+                continue
+
+            fig.add_trace(
+                go.Scattergl(
+                    x=sub["bp_rp"],
+                    y=sub["abs_mag_g"],
+                    mode="markers",
+                    marker=dict(
+                        size=halo_size,
+                        color=color,
+                        opacity=halo_opacity,
+                        line=dict(width=0),
+                    ),
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
+            fig.add_trace(
+                go.Scattergl(
+                    x=sub["bp_rp"],
+                    y=sub["abs_mag_g"],
+                    mode="markers",
+                    name=stage,
+                    customdata=sub[["source_id", "distance_pc", "luminosity_solar", "teff_gspphot"]].to_numpy(),
+                    marker=dict(
+                        size=core_size,
+                        color=color,
+                        opacity=core_opacity,
+                        line=dict(width=0.45, color="rgba(255, 255, 255, 0.40)"),
+                    ),
+                    hovertemplate=(
+                        f"<b>{stage}</b><br>"
+                        "Gaia ID: %{customdata[0]}<br>"
+                        "BP - RP: %{x:.3f} | M_G: %{y:.2f}<br>"
+                        "Dist: %{customdata[1]:.1f} pc | Lum: %{customdata[2]:.2e} L☉<br>"
+                        "Teff: %{customdata[3]:.0f} K<extra></extra>"
+                    ),
+                )
+            )
 
     fig.update_yaxes(
         autorange="reversed",
-        gridcolor="rgba(148, 163, 184, 0.08)",
+        title_text="Absolute Magnitude M_G  [Brighter ↑]",
+        gridcolor="rgba(148, 163, 184, 0.07)",
         zeroline=False,
         title_font=dict(size=13, color="#CBD5E1"),
         tickfont=dict(size=11, color="#94A3B8"),
     )
     fig.update_xaxes(
-        gridcolor="rgba(148, 163, 184, 0.08)",
+        title_text="Color Index (BP - RP)  [Hot Blue ← → Cool Red]",
+        gridcolor="rgba(148, 163, 184, 0.07)",
         zeroline=False,
         title_font=dict(size=13, color="#CBD5E1"),
         tickfont=dict(size=11, color="#94A3B8"),
@@ -175,13 +221,10 @@ def build_hr_diagram(
 
     if show_benchmarks:
         fig.add_trace(
-            go.Scattergl(
+            go.Scatter(
                 x=[s[0] for s in FAMOUS_STARS],
                 y=[s[1] for s in FAMOUS_STARS],
-                mode="markers+text",
-                text=[s[2] for s in FAMOUS_STARS],
-                textposition=[s[3] for s in FAMOUS_STARS],
-                textfont=dict(size=11, color="#F8FAFC", family="Outfit, sans-serif"),
+                mode="markers",
                 marker=dict(
                     size=9,
                     symbol="diamond",
@@ -189,11 +232,27 @@ def build_hr_diagram(
                     line=dict(width=1.5, color="#090A0F"),
                 ),
                 name="Reference Stars",
+                text=[s[2] for s in FAMOUS_STARS],
                 hoverinfo="text",
             )
         )
+        for bx, by, bname, bpos in FAMOUS_STARS:
+            fig.add_annotation(
+                x=bx,
+                y=by,
+                text=bname,
+                showarrow=False,
+                xanchor="right" if "left" in bpos else ("left" if "right" in bpos else "center"),
+                yanchor="bottom" if "top" in bpos else "top",
+                xshift=-7 if "left" in bpos else (7 if "right" in bpos else 0),
+                yshift=7 if "top" in bpos else -7,
+                font=dict(size=10.5, color="#F8FAFC", family="Outfit, sans-serif"),
+                bgcolor="rgba(9, 12, 20, 0.78)",
+                bordercolor="rgba(148, 163, 184, 0.25)",
+                borderwidth=1,
+                borderpad=3,
+            )
 
-    # Fix #2: Support both (msto_bp_rp, msto_abs_mag, age_myr) and (turnoff_bp_rp, turnoff_abs_mag, age_label)
     if active_msto is not None:
         msto_x = active_msto.get("msto_bp_rp", active_msto.get("turnoff_bp_rp"))
         msto_y = active_msto.get("msto_abs_mag", active_msto.get("turnoff_abs_mag"))
@@ -204,7 +263,7 @@ def build_hr_diagram(
 
         if msto_x is not None and msto_y is not None:
             fig.add_trace(
-                go.Scattergl(
+                go.Scatter(
                     x=[msto_x],
                     y=[msto_y],
                     mode="markers+text",
@@ -226,7 +285,7 @@ def build_hr_diagram(
         if not sel.empty:
             row = sel.iloc[0]
             fig.add_trace(
-                go.Scattergl(
+                go.Scatter(
                     x=[row["bp_rp"]],
                     y=[row["abs_mag_g"]],
                     mode="markers+text",
@@ -243,12 +302,11 @@ def build_hr_diagram(
                 )
             )
 
-    # Fix #1: Render all three mass tracks when compare_all_tracks or compare_all_masses is True
     if is_compare_all:
         for mass_label, track_data in MASS_EVOLUTION_TRACKS.items():
             pts = track_data["points"]
             fig.add_trace(
-                go.Scattergl(
+                go.Scatter(
                     x=[p[0] for p in pts],
                     y=[p[1] for p in pts],
                     mode="lines+markers",
@@ -272,7 +330,7 @@ def build_hr_diagram(
 
         if not is_compare_all:
             fig.add_trace(
-                go.Scattergl(
+                go.Scatter(
                     x=track_x,
                     y=track_y,
                     mode="lines",
@@ -283,7 +341,7 @@ def build_hr_diagram(
             )
 
         fig.add_trace(
-            go.Scattergl(
+            go.Scatter(
                 x=[track_x[0]],
                 y=[track_y[0]],
                 mode="markers+text",
@@ -299,7 +357,7 @@ def build_hr_diagram(
         frames = [
             go.Frame(
                 data=[
-                    go.Scattergl(
+                    go.Scatter(
                         x=[track_x[i]],
                         y=[track_y[i]],
                         text=[track_labels[i]],
@@ -353,8 +411,8 @@ def build_hr_diagram(
     fig.update_layout(
         title=dict(text=title, font=dict(size=17, color="#F8FAFC", family="Chakra Petch, sans-serif")),
         template="plotly_dark",
-        paper_bgcolor="#0B0E17",
-        plot_bgcolor="#090C14",
+        paper_bgcolor="#070910",
+        plot_bgcolor="#05070D",
         height=720,
         margin=dict(l=20, r=20, t=55, b=85),
         clickmode="event+select",
@@ -366,6 +424,7 @@ def build_hr_diagram(
             x=0,
             font=dict(size=11.5, color="#CBD5E1"),
             bgcolor="rgba(0,0,0,0)",
+            itemsizing="constant",
         ),
     )
     return fig
@@ -378,7 +437,6 @@ def build_3d_star_map(
     selected_source_id: int | None = None,
     **kwargs,
 ) -> go.Figure:
-    # Fix #3: Support both show_velocity_vectors and show_vectors
     render_vectors = bool(show_velocity_vectors or show_vectors)
 
     sample = df.sample(min(len(df), 15000), random_state=42)
